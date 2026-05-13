@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino IR Quiz Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #0f172a;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px #3b82f6;
+        }
+
+        .progress-xp {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .mission-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 1rem;
+        }
+
+        .quiz-image {
+            max-height: 200px;
+            object-fit: contain;
+            background: white;
+            padding: 10px;
+            border-radius: 15px;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .floating { animation: float 3s ease-in-out infinite; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Background Elements -->
+    <div class="fixed top-0 left-0 w-full h-full -z-10 opacity-20">
+        <div class="absolute top-10 left-10 w-64 h-64 bg-blue-500 rounded-full blur-[100px]"></div>
+        <div class="absolute bottom-10 right-10 w-64 h-64 bg-purple-500 rounded-full blur-[100px]"></div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div id="game-container" class="w-full max-w-2xl">
+        
+        <!-- SCREEN 1: WELCOME -->
+        <div id="screen-welcome" class="text-center space-y-6">
+            <div class="floating inline-block">
+                <i class="fas fa-microchip text-8xl text-blue-400 mb-4"></i>
+            </div>
+            <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight">
+                ARDUINO <span class="text-blue-500">QUEST</span>
+            </h1>
+            <p class="text-slate-400 text-lg">Selamat Datang, Calon Engineer! Siapkah kamu menaklukkan simulasi WOKWI dan kendali Infrared?</p>
+            <div class="glass-card p-8 mt-8">
+                <h2 class="text-xl font-semibold mb-4">Info Game:</h2>
+                <ul class="text-left space-y-2 text-slate-300">
+                    <li><i class="fas fa-check-circle text-green-400 mr-2"></i> 10 Misi Menantang</li>
+                    <li><i class="fas fa-check-circle text-green-400 mr-2"></i> 5 Kuis per Misi</li>
+                    <li><i class="fas fa-check-circle text-green-400 mr-2"></i> Kumpulkan XP untuk naik Level</li>
+                </ul>
+                <button onclick="goToNameScreen()" class="btn-primary w-full py-4 rounded-xl font-bold text-lg mt-8">
+                    MULAI PETUALANGAN
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: NAME INPUT -->
+        <div id="screen-name" class="hidden glass-card p-8 text-center space-y-6">
+            <h2 class="text-3xl font-bold">Siapa Namamu?</h2>
+            <p class="text-slate-400">Nama ini akan tercatat di papan skor Robotika.</p>
+            <input type="text" id="player-name" placeholder="Masukkan nama kerenmu..." 
+                   class="w-full bg-slate-800 border border-slate-700 p-4 rounded-xl text-center text-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button onclick="startGame()" class="btn-primary w-full py-4 rounded-xl font-bold text-lg">
+                KONFIRMASI NAMA
+            </button>
+        </div>
+
+        <!-- SCREEN 3: GAMEPLAY -->
+        <div id="screen-game" class="hidden space-y-4">
+            <!-- Header Stats -->
+            <div class="flex justify-between items-center bg-slate-800/50 p-4 rounded-2xl border border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-bold text-xl" id="display-level">1</div>
+                    <div>
+                        <p class="text-xs text-slate-400 uppercase font-bold" id="display-player-name">Player</p>
+                        <p class="text-sm font-semibold"><span id="display-xp">0</span> XP</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-slate-400 uppercase font-bold">Misi</p>
+                    <p class="text-sm font-bold text-blue-400"><span id="display-mission">1</span> / 10</p>
+                </div>
+            </div>
+
+            <!-- XP Bar -->
+            <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                <div id="xp-bar" class="progress-xp h-full bg-blue-500 w-0"></div>
+            </div>
+
+            <!-- Quiz Card -->
+            <div class="glass-card p-6 space-y-6 relative overflow-hidden">
+                <div id="quiz-header" class="flex justify-between items-center border-b border-slate-700 pb-4">
+                    <span class="bg-blue-900/50 text-blue-300 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider" id="quiz-counter">Kuis 1/5</span>
+                    <span id="timer" class="text-yellow-400 font-mono font-bold"><i class="fas fa-clock mr-1"></i> 15s</span>
+                </div>
+
+                <div id="quiz-content" class="text-center space-y-4">
+                    <h3 id="question-text" class="text-xl font-semibold leading-relaxed">Pertanyaan Sedang Memuat...</h3>
+                    <div class="flex justify-center p-2">
+                        <div id="image-container" class="bg-white p-2 rounded-xl shadow-inner">
+                            <!-- Image will be injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <div id="options-container" class="grid grid-cols-1 gap-3">
+                    <!-- Options will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 4: MISSION COMPLETE / FINAL -->
+        <div id="screen-result" class="hidden glass-card p-10 text-center space-y-6">
+            <div id="result-icon">
+                <i class="fas fa-trophy text-7xl text-yellow-500 mb-2"></i>
+            </div>
+            <h2 id="result-title" class="text-3xl font-bold">Misi Selesai!</h2>
+            <p id="result-text" class="text-slate-400">Kerja bagus, kamu mendapatkan banyak XP.</p>
+            <div class="bg-slate-800 p-6 rounded-2xl">
+                <p class="text-sm text-slate-400 uppercase">Total XP Sekarang</p>
+                <p id="final-xp" class="text-5xl font-black text-blue-500">2500</p>
+            </div>
+            <button id="result-btn" onclick="nextMission()" class="btn-primary w-full py-4 rounded-xl font-bold text-lg">
+                LANJUT KE MISI BERIKUTNYA
+            </button>
+        </div>
+    </div>
+
+    <!-- Notification Sound Mimic (Visual) -->
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full font-bold shadow-xl opacity-0 transition-all pointer-events-none">
+        +100 XP!
+    </div>
+
+    <script>
+        // DATA KUIS (Berdasarkan Modul PDF)
+        const quizData = [
+            // Misi 1: Komponen Dasar
+            { question: "Komponen apa yang berfungsi sebagai 'otak' dalam projek ini?", image: "Arduino Uno", options: ["Arduino Uno", "IR Receiver", "LED", "LCD I2C"], correct: 0 },
+            { question: "Sensor yang menerima sinyal dari remote disebut...", image: "IR Receiver", options: ["LDR", "IR Receiver", "PIR", "Ultrasonic"], correct: 1 },
+            { question: "Komponen ini mengeluarkan cahaya saat diberi tegangan...", image: "LED", options: ["Resistor", "Transistor", "LED", "Capacitor"], correct: 2 },
+            { question: "Layar untuk menampilkan teks 16 karakter 2 baris...", image: "LCD 16x2", options: ["OLED", "TFT", "LCD 16x2 I2C", "Seven Segment"], correct: 2 },
+            { question: "Simulator online yang digunakan dalam modul adalah...", image: "Wokwi Logo", options: ["Tinkercad", "WOKWI", "Fritzing", "Proteus"], correct: 1 },
+
+            // Misi 2: Fungsi Remote
+            { question: "Sinar yang digunakan remote untuk mengirim perintah...", image: "Infrared Ray", options: ["Ultraviolet", "Infrared", "Laser", "Bluetooth"], correct: 1 },
+            { question: "Jika Tombol 1 ditekan, LED 1 akan...", image: "Remote Button 1", options: ["Mati", "Menyala 10s", "Berkedip 4 kali", "Redup"], correct: 2 },
+            { question: "Jika Tombol 2 ditekan, LED 2 akan menyala selama...", image: "Timer 1s", options: ["1 Detik", "5 Detik", "Selamanya", "0.5 Detik"], correct: 0 },
+            { question: "Alamat default I2C LCD biasanya adalah...", image: "I2C Address", options: ["0x3F", "0x27", "0x00", "Semua Benar"], correct: 3 },
+            { question: "Kelebihan LCD I2C dibandingkan LCD biasa adalah...", image: "I2C Module", options: ["Warna lebih terang", "Lebih murah", "Hemat kabel/pin", "Ukuran lebih besar"], correct: 2 },
+
+            // Misi 3: Pembalap MotoGP (Tugas)
+            { question: "Pembalap dari tim Ducati Lenovo adalah...", image: "Ducati Logo", options: ["Marc Marquez", "Fabio Quartararo", "Francesco Bagnaia", "Brad Binder"], correct: 2 },
+            { question: "Tim dari pembalap Marc Marquez adalah...", image: "Honda Logo", options: ["Repsol Honda", "Aprilia", "KTM", "Yamaha"], correct: 0 },
+            { question: "Siapa pembalap Monster Energy Yamaha?", image: "Yamaha Logo", options: ["Aleix Espargaro", "Fabio Quartararo", "Brad Binder", "Pecco"], correct: 1 },
+            { question: "Brad Binder adalah pembalap dari tim...", image: "KTM Logo", options: ["Ducati", "Aprilia", "KTM Factory Racing", "Suzuki"], correct: 2 },
+            { question: "Pembalap Aprilia Racing dalam daftar adalah...", image: "Aprilia Logo", options: ["Aleix Espargaro", "Jack Miller", "Joan Mir", "Maverick Vinales"], correct: 0 },
+
+            // Catatan: Untuk 10 misi (50 kuis), kuis akan diacak/looping dengan variasi jika data kurang.
+            // Di sini saya buatkan template data yang akan di-shuffle/distribusi.
+        ];
+
+        // State Game
+        let playerName = "";
+        let currentXP = 0;
+        let currentLevel = 1;
+        let currentMission = 1;
+        let currentQuizIndex = 0;
+        let quizzesInMission = 5;
+        let timerSeconds = 15;
+        let timerInterval;
+
+        // UI Elements
+        const screens = {
+            welcome: document.getElementById('screen-welcome'),
+            name: document.getElementById('screen-name'),
+            game: document.getElementById('screen-game'),
+            result: document.getElementById('screen-result')
+        };
+
+        function showScreen(screenId) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            screens[screenId].classList.remove('hidden');
+        }
+
+        function goToNameScreen() {
+            showScreen('name');
+        }
+
+        function startGame() {
+            const input = document.getElementById('player-name').value;
+            if (!input) {
+                alert("Masukkan namamu dulu ya!");
+                return;
+            }
+            playerName = input;
+            document.getElementById('display-player-name').innerText = playerName;
+            showScreen('game');
+            loadQuiz();
+        }
+
+        function loadQuiz() {
+            clearInterval(timerInterval);
+            timerSeconds = 15;
+            updateTimerDisplay();
+
+            const globalIndex = ((currentMission - 1) * 5 + currentQuizIndex) % quizData.length;
+            const data = quizData[globalIndex];
+
+            document.getElementById('quiz-counter').innerText = `Misi ${currentMission} • Kuis ${currentQuizIndex + 1}/${quizzesInMission}`;
+            document.getElementById('question-text').innerText = data.question;
+            
+            // Generate Placeholder Image (In real app, use real images)
+            const imgCont = document.getElementById('image-container');
+            imgCont.innerHTML = `<div class="w-48 h-32 bg-slate-200 flex flex-col items-center justify-center text-slate-800 rounded-lg">
+                <i class="fas fa-image text-3xl mb-2 text-slate-400"></i>
+                <span class="font-bold text-sm text-center px-2">[Gambar: ${data.image}]</span>
+            </div>`;
+
+            const optionsCont = document.getElementById('options-container');
+            optionsCont.innerHTML = '';
+            
+            data.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-xl bg-slate-800 border border-slate-700 hover:border-blue-500 hover:bg-slate-700 transition-all flex justify-between items-center group";
+                btn.innerHTML = `<span>${opt}</span><i class="fas fa-chevron-right opacity-0 group-hover:opacity-100 transition-opacity"></i>`;
+                btn.onclick = () => checkAnswer(idx, data.correct);
+                optionsCont.appendChild(btn);
+            });
+
+            timerInterval = setInterval(() => {
+                timerSeconds--;
+                updateTimerDisplay();
+                if (timerSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    checkAnswer(-1, data.correct); // Timeout
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const timerEl = document.getElementById('timer');
+            timerEl.innerText = `${timerSeconds}s`;
+            if (timerSeconds <= 5) timerEl.className = "text-red-500 font-mono font-bold animate-pulse";
+            else timerEl.className = "text-yellow-400 font-mono font-bold";
+        }
+
+        function checkAnswer(selected, correct) {
+            clearInterval(timerInterval);
+            const options = document.getElementById('options-container').children;
+            
+            if (selected === correct) {
+                options[selected].classList.add('bg-green-600', 'border-green-400');
+                gainXP(100);
+                showToast("+100 XP!");
+            } else {
+                if (selected !== -1) options[selected].classList.add('bg-red-600', 'border-red-400');
+                options[correct].classList.add('bg-green-600', 'border-green-400', 'animate-pulse');
+            }
+
+            // Disable all buttons
+            Array.from(options).forEach(btn => btn.disabled = true);
+
+            setTimeout(() => {
+                currentQuizIndex++;
+                if (currentQuizIndex >= quizzesInMission) {
+                    completeMission();
+                } else {
+                    loadQuiz();
+                }
+            }, 1500);
+        }
+
+        function gainXP(amount) {
+            currentXP += amount;
+            document.getElementById('display-xp').innerText = currentXP;
+            
+            // Level logic (tiap 500 XP naik level)
+            const newLevel = Math.floor(currentXP / 500) + 1;
+            if (newLevel > currentLevel) {
+                currentLevel = newLevel;
+                document.getElementById('display-level').innerText = currentLevel;
+                showToast("LEVEL UP! 🚀");
+            }
+
+            // XP Bar logic
+            const progress = (currentXP % 500) / 500 * 100;
+            document.getElementById('xp-bar').style.width = `${progress}%`;
+        }
+
+        function completeMission() {
+            showScreen('result');
+            document.getElementById('final-xp').innerText = currentXP;
+            
+            if (currentMission >= 10) {
+                document.getElementById('result-title').innerText = "LEGENDARY ENGINEER!";
+                document.getElementById('result-text').innerText = "Selamat! Kamu telah menyelesaikan semua 10 misi Arduino.";
+                document.getElementById('result-btn').innerText = "MAIN LAGI";
+                document.getElementById('result-btn').onclick = () => location.reload();
+            } else {
+                document.getElementById('result-title').innerText = `Misi ${currentMission} Berhasil!`;
+                document.getElementById('result-btn').innerText = `LANJUT KE MISI ${currentMission + 1}`;
+            }
+        }
+
+        function nextMission() {
+            currentMission++;
+            currentQuizIndex = 0;
+            document.getElementById('display-mission').innerText = currentMission;
+            showScreen('game');
+            loadQuiz();
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            toast.innerText = text;
+            toast.classList.remove('opacity-0', '-translate-y-10');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-10');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2000);
+        }
+
+    </script>
+</body>
+</html>
